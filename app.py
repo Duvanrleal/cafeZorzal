@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import hmac
 import io
 import os
@@ -28,6 +29,7 @@ from flask import (
     session,
     url_for,
 )
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from database import (
     CONTACTOS_MARCA,
@@ -100,28 +102,40 @@ def _get_or_create_secret_key() -> str:
     if env_secret:
         return env_secret
 
-    # Si no se configuró FLASK_SECRET_KEY, persistimos una clave en app_config
-    # para que reiniciar el servidor local no cierre las sesiones activas.
-    try:
-        with get_connection(transaction=True) as conn:
-            row = conn.execute(
-                "SELECT value FROM app_config WHERE key = 'flask_secret_key'"
-            ).fetchone()
-            if row and row["value"]:
-                return str(row["value"])
-            generated = secrets.token_hex(32)
-            conn.execute(
-                "INSERT OR IGNORE INTO app_config (key, value) VALUES ('flask_secret_key', ?)",
-                (generated,),
-            )
-            row = conn.execute(
-                "SELECT value FROM app_config WHERE key = 'flask_secret_key'"
-            ).fetchone()
-            if row and row["value"]:
-                return str(row["value"])
-            return generated
-    except DatabaseError:
-        return secrets.token_hex(32)
+    # Si no se configuró FLASK_SECRET_KEY, persistimos una clave compartida en app_config
+    # con reintentos breves para evitar desincronización entre múltiples workers (Gunicorn).
+    for attempt in range(3):
+        try:
+            with get_connection(transaction=True) as conn:
+                row = conn.execute(
+                    "SELECT value FROM app_config WHERE key = 'flask_secret_key'"
+                ).fetchone()
+                if row and row["value"]:
+                    return str(row["value"])
+                generated = secrets.token_hex(32)
+                conn.execute(
+                    "INSERT OR IGNORE INTO app_config (key, value) VALUES ('flask_secret_key', ?)",
+                    (generated,),
+                )
+                row = conn.execute(
+                    "SELECT value FROM app_config WHERE key = 'flask_secret_key'"
+                ).fetchone()
+                if row and row["value"]:
+                    return str(row["value"])
+                return generated
+        except DatabaseError:
+            if attempt < 2:
+                time.sleep(0.15)
+
+    # Respaldo determinístico entre workers si la BD falla momentáneamente al arrancar
+    seed = "|".join(
+        [
+            os.environ.get("TURSO_DATABASE_URL", ""),
+            os.environ.get("ADMIN_PASSCODE", ""),
+            os.path.abspath(__file__),
+        ]
+    )
+    return hashlib.sha256(seed.encode("utf-8")).hexdigest()
 
 
 def _safe_next_url(candidate: Optional[str], fallback: str) -> str:
@@ -165,6 +179,8 @@ def get_admin_mode() -> str:
 
 def create_app(test_config: Optional[Dict[str, Any]] = None) -> Flask:
     app = Flask(__name__)
+    # Confiar en cabeceras X-Forwarded-* de proxies inversos (Nginx, Cloudflare, Render, Railway, Traefik)
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)  # type: ignore[method-assign]
 
     init_db()
 
@@ -220,7 +236,31 @@ def create_app(test_config: Optional[Dict[str, Any]] = None) -> Flask:
             "form-action 'self'; "
             "frame-ancestors 'none'",
         )
+        # Evitar que proxies/CDNs (como Cloudflare) cacheen páginas con tokens CSRF o sesiones
+        if not request.path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
+            response.headers["Pragma"] = "no-cache"
+            response.vary.add("Cookie")
         return response
+
+    @app.errorhandler(403)
+    def handle_forbidden(_err: Any):
+        is_admin_path = request.path.startswith("/admin")
+        return (
+            render_template(
+                "error.html",
+                codigo=403,
+                titulo="Sesión de seguridad expirada o acceso no autorizado",
+                mensaje=(
+                    "No pudimos validar tu sesión para esta acción (puede ocurrir si la página llevaba "
+                    "abierta mucho tiempo, el servidor se reinició o tu navegador bloquea cookies). "
+                    "Vuelve a cargar el formulario e intenta nuevamente."
+                ),
+                volver_url=url_for("admin" if is_admin_path else "login"),
+                volver_texto="Volver al acceso admin" if is_admin_path else "Volver a iniciar sesión",
+            ),
+            403,
+        )
 
     def check_rate_limit(bucket: str) -> bool:
         if not app.config.get("RATELIMIT_ENABLED", True):

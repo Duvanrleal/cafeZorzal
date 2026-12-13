@@ -53,12 +53,18 @@ def test_health_and_catalog_render(client):
     assert "$35.000" in html
     assert "$30.000" in html
     assert "Próximamente" in html
-    # Cabeceras de seguridad
+    # Cabeceras de seguridad y no-store en páginas dinámicas
     assert res_home.headers.get("X-Content-Type-Options") == "nosniff"
     assert res_home.headers.get("X-Frame-Options") == "DENY"
     assert "Content-Security-Policy" in res_home.headers
+    assert "no-store" in (res_home.headers.get("Cache-Control") or "")
     # Sin enlace público al panel admin en el footer
     assert 'href="/admin"' not in html
+
+    # Un POST a /admin/auth sin CSRF válido rechaza con 403 con vista amigable en español
+    res_bad_csrf = client.post("/admin/auth", data={"passcode": "AdminClaveSegura2026!"})
+    assert res_bad_csrf.status_code == 403
+    assert "Sesión de seguridad expirada" in res_bad_csrf.get_data(as_text=True)
 
 
 def test_register_login_and_pending_order_workflow(client):

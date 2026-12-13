@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ titulo }} — Café Zorzal{% endblock %}
+{% block content %}
+<main class="container container-sm page-main">
+  <div class="card mt-md">
+    <p class="eyebrow eyebrow-amber">Código {{ codigo }}</p>
+    <h1 class="section-title">{{ titulo }}</h1>
+    <p class="muted text-sm mt-sm">{{ mensaje }}</p>
+    <div class="actions-row mt-md">
+      <a href="{{ volver_url }}" class="btn btn-dark">{{ volver_texto }}</a>
+      <a href="{{ url_for('index') }}" class="btn btn-outline">Ir al inicio</a>
+    </div>
+  </div>
+</main>
+{% endblock %}
