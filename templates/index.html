@@ -20,6 +20,11 @@
           <a href="{{ url_for('portal' if session.get('cliente_id') else 'login') }}" class="btn btn-outline">
             Consultar mis puntos
           </a>
+          {% if not session.get('cliente_id') %}
+            <a href="{{ url_for('registro') }}" class="btn btn-amber">
+              Registrarme y recibir 25 pts
+            </a>
+          {% endif %}
         </div>
 
         <div class="hero-note">

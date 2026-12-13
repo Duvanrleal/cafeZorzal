@@ -1078,6 +1078,16 @@ tbody tr:hover {
   text-decoration: underline;
 }
 
+/* Efecto ambiental de humo de café */
+.coffee-steam-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 40;
+}
+
 /* Mobile rules */
 @media (max-width: 767px) {
   .nav-links {
@@ -1089,6 +1099,9 @@ tbody tr:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .coffee-steam-canvas {
+    display: none;
+  }
   html {
     scroll-behavior: auto;
   }

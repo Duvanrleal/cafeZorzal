@@ -26,9 +26,10 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
   </head>
   <body>
+    <canvas id="coffee-steam-canvas" class="coffee-steam-canvas" aria-hidden="true"></canvas>
     <header class="topbar">
       <div class="container topbar-inner">
-        <a href="{{ url_for('index') }}" class="brand">Café Zorzal</a>
+        <a id="brand-logo" href="{{ url_for('index') }}" class="brand">Café Zorzal</a>
 
         <nav class="nav-links" aria-label="Navegación principal">
           <a href="{{ url_for('index') }}#origen">Origen</a>
@@ -40,8 +41,6 @@
         <div class="topbar-actions">
           {% if session.get('cliente_id') %}
             <a href="{{ url_for('portal') }}" class="btn btn-dark">Mi Portal</a>
-          {% else %}
-            <a href="{{ url_for('login') }}" class="btn btn-dark">Portal Clientes</a>
           {% endif %}
 
           <button
