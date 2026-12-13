@@ -1078,6 +1078,45 @@ tbody tr:hover {
   text-decoration: underline;
 }
 
+/* Tarjetas de niveles de fidelidad */
+.level-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.level-req {
+  margin: 0.6rem 0 0;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--coonab);
+}
+
+.level-list {
+  list-style: none;
+  margin: 0.85rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+
+.level-list li {
+  position: relative;
+  padding-left: 1.1rem;
+}
+
+.level-list li::before {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  color: var(--amber);
+  font-weight: 700;
+}
+
 /* Efecto ambiental de humo de café */
 .coffee-steam-canvas {
   position: fixed;

@@ -20,11 +20,6 @@
           <a href="{{ url_for('portal' if session.get('cliente_id') else 'login') }}" class="btn btn-outline">
             Consultar mis puntos
           </a>
-          {% if not session.get('cliente_id') %}
-            <a href="{{ url_for('registro') }}" class="btn btn-amber">
-              Registrarme y recibir 25 pts
-            </a>
-          {% endif %}
         </div>
 
         <div class="hero-note">
@@ -205,20 +200,6 @@
         <p class="eyebrow eyebrow-green">Programa de fidelidad</p>
         <h2 class="section-title">Cada taza acumula tradición y descuentos</h2>
         <p class="lead">{{ reglas.resumen }}</p>
-        <div class="feature-list">
-          <div class="feature-row">
-            <div class="feature-title mono">Al detal</div>
-            <div class="muted text-sm"><strong>1 punto</strong> por cada $1.000 COP en compras confirmadas.</div>
-          </div>
-          <div class="feature-row">
-            <div class="feature-title mono">Al por mayor</div>
-            <div class="muted text-sm"><strong>1.5 puntos</strong> por cada $1.000 COP en compras confirmadas.</div>
-          </div>
-          <div class="feature-row">
-            <div class="feature-title mono">Bienvenida</div>
-            <div class="muted text-sm"><strong>+25 puntos</strong> automáticos al crear tu cuenta.</div>
-          </div>
-        </div>
         <div class="mt-md">
           <a href="{{ url_for('portal' if session.get('cliente_id') else 'registro') }}" class="btn btn-amber">
             {{ "Ir a mi portal" if session.get('cliente_id') else "Registrarme y recibir 25 pts" }}
@@ -226,17 +207,39 @@
         </div>
       </div>
 
-      <div class="grid-3">
-        {% for nivel in niveles %}
-        <div class="card">
+      <div class="feature-list">
+        <div class="feature-row">
+          <div class="feature-title mono">Al detal</div>
+          <div class="muted text-sm"><strong>1 punto</strong> por cada $1.000 COP en compras confirmadas.</div>
+        </div>
+        <div class="feature-row">
+          <div class="feature-title mono">Al por mayor</div>
+          <div class="muted text-sm"><strong>1.5 puntos</strong> por cada $1.000 COP en compras confirmadas.</div>
+        </div>
+        <div class="feature-row">
+          <div class="feature-title mono">Bienvenida</div>
+          <div class="muted text-sm"><strong>+25 puntos</strong> automáticos al crear tu cuenta.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-3 mt-lg">
+      {% for nivel in niveles %}
+      <article class="card level-card">
+        <div>
           <p class="mono text-xs subtle">
             Nivel 0{{ loop.index }} · {{ nivel.min_puntos }}{% if nivel.max_puntos %}–{{ nivel.max_puntos }}{% else %}+{% endif %} pts
           </p>
           <h3 class="subsection-title mt-sm">{{ nivel.nombre }}</h3>
-          <p class="muted text-sm mt-sm">{{ nivel.beneficio }}</p>
+          <p class="level-req">{{ nivel.requisito }}</p>
+          <ul class="level-list">
+            {% for item in nivel.beneficios_lista %}
+            <li>{{ item }}</li>
+            {% endfor %}
+          </ul>
         </div>
-        {% endfor %}
-      </div>
+      </article>
+      {% endfor %}
     </div>
   </section>
 </main>

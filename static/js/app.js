@@ -1,37 +1,10 @@
 document.addEventListener("DOMContentLoaded", () => {
-  // 0. Acceso oculto al panel administrativo desde el texto "Café Zorzal"
+  // 0. Acceso oculto al panel administrativo desde el texto "Café Zorzal" (1 clic)
   const brandLogo = document.getElementById("brand-logo");
   if (brandLogo) {
-    let tapCount = 0;
-    let tapTimer = null;
-
     brandLogo.addEventListener("click", (event) => {
-      // Acceso directo desde cualquier vista con Alt+Clic o Shift+Clic
-      if (event.altKey || event.shiftKey) {
-        event.preventDefault();
-        window.location.href = "/admin";
-        return;
-      }
-
-      // En la página principal, 3 clics rápidos abren /admin; 1 clic sube al inicio
-      if (window.location.pathname === "/") {
-        event.preventDefault();
-        tapCount += 1;
-        clearTimeout(tapTimer);
-
-        if (tapCount >= 3) {
-          tapCount = 0;
-          window.location.href = "/admin";
-          return;
-        }
-
-        tapTimer = setTimeout(() => {
-          if (tapCount === 1) {
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }
-          tapCount = 0;
-        }, 700);
-      }
+      event.preventDefault();
+      window.location.href = "/admin";
     });
   }
 
@@ -233,8 +206,8 @@ document.addEventListener("DOMContentLoaded", () => {
   bindQuoteCalculator("portal-order-form");
   bindQuoteCalculator("admin-sale-form");
 
-  // 7. Efecto ambiental de humo de café flotante (estilo nieve suave)
-  function initCoffeeSteamEffect() {
+  // 7. Efecto combinado: granos de café cayendo (nieve) + vapor sutil subiendo
+  function initCoffeeAtmosphere() {
     const canvas = document.getElementById("coffee-steam-canvas");
     if (!canvas) return;
     if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -261,48 +234,127 @@ document.addEventListener("DOMContentLoaded", () => {
     resize();
     window.addEventListener("resize", resize);
 
+    // Pre-render de granos de café en 3 tonos de tostión (offscreen canvas para 60fps fluidos)
+    function buildBeanSprite(lightHex, midHex, darkHex) {
+      const sprite = document.createElement("canvas");
+      sprite.width = 48;
+      sprite.height = 64;
+      const sctx = sprite.getContext("2d");
+      if (!sctx) return sprite;
+
+      const cx = 24;
+      const cy = 32;
+      const rx = 15;
+      const ry = 22;
+
+      // Cuerpo ovalado del grano con volumen de tostión
+      const bodyGrad = sctx.createRadialGradient(cx - 5, cy - 7, 2, cx, cy, ry + 2);
+      bodyGrad.addColorStop(0, lightHex);
+      bodyGrad.addColorStop(0.55, midHex);
+      bodyGrad.addColorStop(1, darkHex);
+
+      sctx.fillStyle = bodyGrad;
+      sctx.beginPath();
+      sctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      sctx.fill();
+
+      sctx.strokeStyle = "rgba(33, 21, 14, 0.35)";
+      sctx.lineWidth = 1.2;
+      sctx.stroke();
+
+      // Ranura central característica en "S"
+      sctx.lineCap = "round";
+      sctx.beginPath();
+      sctx.moveTo(cx - 1.5, cy - ry + 3);
+      sctx.bezierCurveTo(cx + 4.5, cy - 8, cx - 4.5, cy + 8, cx + 1.5, cy + ry - 3);
+      sctx.strokeStyle = "rgba(18, 9, 4, 0.78)";
+      sctx.lineWidth = 2.6;
+      sctx.stroke();
+
+      // Brillo crema sutil junto a la ranura para contraste sobre fondos claros y oscuros
+      sctx.beginPath();
+      sctx.moveTo(cx, cy - ry + 4);
+      sctx.bezierCurveTo(cx + 6, cy - 8, cx - 3, cy + 8, cx + 3, cy + ry - 4);
+      sctx.strokeStyle = "rgba(236, 212, 184, 0.48)";
+      sctx.lineWidth = 1;
+      sctx.stroke();
+
+      return sprite;
+    }
+
+    const beanSprites = [
+      buildBeanSprite("#8F522B", "#5A321C", "#2E170C"), // Tostión media
+      buildBeanSprite("#A66031", "#6D3B1D", "#3B1E0E"), // Tostión ámbar/panela
+      buildBeanSprite("#633B24", "#3D2214", "#1F1008"), // Tostión alta
+    ];
+
     const isMobile = width < 768;
-    const puffCount = isMobile ? 18 : 30;
-    const wispCount = isMobile ? 8 : 15;
+    const beanCount = isMobile ? 14 : 26;
+    const puffCount = isMobile ? 12 : 20;
+    const wispCount = isMobile ? 6 : 10;
+
+    function createBean(randomY) {
+      const depth = 0.4 + Math.random() * 0.6; // 3 planos de profundidad
+      const size = 10 + depth * 10; // ancho en px (14 a 20px aprox)
+      return {
+        x: Math.random() * width,
+        y: randomY ? Math.random() * height : -size * 2 - Math.random() * 100,
+        depth,
+        w: size,
+        h: size * 1.33,
+        vy: 0.36 + depth * 0.62,
+        vxBase: (Math.random() - 0.5) * 0.2,
+        swayAmp: 0.28 + Math.random() * 0.48,
+        swayFreq: 0.006 + Math.random() * 0.008,
+        phase: Math.random() * Math.PI * 2,
+        angle: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 0.018,
+        tumblePhase: Math.random() * Math.PI * 2,
+        tumbleSpeed: 0.012 + Math.random() * 0.016,
+        alpha: 0.17 + depth * 0.25,
+        sprite: beanSprites[Math.floor(Math.random() * beanSprites.length)],
+      };
+    }
 
     function createPuff(randomY) {
-      const radius = 22 + Math.random() * 44;
+      const radius = 22 + Math.random() * 42;
       return {
         x: Math.random() * width,
         y: randomY ? Math.random() * height : height + radius + Math.random() * 80,
         radius,
-        vy: 0.22 + Math.random() * 0.42,
-        vxBase: (Math.random() - 0.5) * 0.18,
-        swayAmp: 0.25 + Math.random() * 0.55,
-        swayFreq: 0.004 + Math.random() * 0.007,
+        vy: 0.2 + Math.random() * 0.36,
+        vxBase: (Math.random() - 0.5) * 0.15,
+        swayAmp: 0.22 + Math.random() * 0.45,
+        swayFreq: 0.004 + Math.random() * 0.006,
         phase: Math.random() * Math.PI * 2,
-        maxAlpha: 0.08 + Math.random() * 0.11,
+        maxAlpha: 0.055 + Math.random() * 0.075,
         warmTone: Math.random() > 0.45 ? "168, 124, 86" : "196, 158, 120",
       };
     }
 
     function createWisp(randomY) {
-      const length = 42 + Math.random() * 58;
+      const length = 38 + Math.random() * 52;
       return {
         x: Math.random() * width,
         y: randomY ? Math.random() * height : height + length + Math.random() * 90,
         length,
-        curve: 7 + Math.random() * 12,
-        lineWidth: 1.6 + Math.random() * 2.2,
-        vy: 0.3 + Math.random() * 0.48,
-        swayAmp: 0.35 + Math.random() * 0.55,
-        swayFreq: 0.006 + Math.random() * 0.009,
+        curve: 6 + Math.random() * 11,
+        lineWidth: 1.4 + Math.random() * 1.9,
+        vy: 0.26 + Math.random() * 0.42,
+        swayAmp: 0.3 + Math.random() * 0.48,
+        swayFreq: 0.005 + Math.random() * 0.008,
         phase: Math.random() * Math.PI * 2,
-        maxAlpha: 0.12 + Math.random() * 0.12,
+        maxAlpha: 0.085 + Math.random() * 0.095,
       };
     }
 
+    const beans = Array.from({ length: beanCount }, () => createBean(true));
     const puffs = Array.from({ length: puffCount }, () => createPuff(true));
     const wisps = Array.from({ length: wispCount }, () => createWisp(true));
     let tick = 0;
 
     function edgeFade(y, margin) {
-      const topFade = Math.min(1, Math.max(0, (y + margin) / (height * 0.22 + margin)));
+      const topFade = Math.min(1, Math.max(0, (y + margin) / (height * 0.18 + margin)));
       const bottomFade = Math.min(1, Math.max(0, (height + margin - y) / (height * 0.18 + margin)));
       return topFade * bottomFade;
     }
@@ -311,7 +363,7 @@ document.addEventListener("DOMContentLoaded", () => {
       tick += 1;
       ctx.clearRect(0, 0, width, height);
 
-      // Capa 1: nubecitas suaves de vapor de café
+      // Capa 1 (fondo): vapor sutil subiendo
       for (let i = 0; i < puffs.length; i += 1) {
         const p = puffs[i];
         p.y -= p.vy;
@@ -338,7 +390,7 @@ document.addEventListener("DOMContentLoaded", () => {
         ctx.fill();
       }
 
-      // Capa 2: hilos ondulantes de aroma de café
+      // Capa 2: hilos tenues de aroma subiendo
       ctx.lineCap = "round";
       for (let i = 0; i < wisps.length; i += 1) {
         const w = wisps[i];
@@ -376,6 +428,35 @@ document.addEventListener("DOMContentLoaded", () => {
         ctx.stroke();
       }
 
+      // Capa 3: granos de café cayendo suavemente como nieve
+      for (let i = 0; i < beans.length; i += 1) {
+        const b = beans[i];
+        b.y += b.vy;
+        b.x += b.vxBase + Math.sin(tick * b.swayFreq + b.phase) * b.swayAmp;
+        b.angle += b.rotSpeed;
+        b.tumblePhase += b.tumbleSpeed;
+
+        if (b.y > height + b.h * 2) {
+          beans[i] = createBean(false);
+          continue;
+        }
+        if (b.x < -b.w * 2) b.x = width + b.w;
+        if (b.x > width + b.w * 2) b.x = -b.w;
+
+        const alpha = b.alpha * edgeFade(b.y, b.h);
+        if (alpha <= 0.01) continue;
+
+        const scaleX = 0.62 + 0.38 * Math.abs(Math.cos(b.tumblePhase));
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(b.x, b.y);
+        ctx.rotate(b.angle);
+        ctx.scale(scaleX, 1);
+        ctx.drawImage(b.sprite, -b.w / 2, -b.h / 2, b.w, b.h);
+        ctx.restore();
+      }
+
       rafId = window.requestAnimationFrame(render);
     }
 
@@ -391,5 +472,5 @@ document.addEventListener("DOMContentLoaded", () => {
     rafId = window.requestAnimationFrame(render);
   }
 
-  initCoffeeSteamEffect();
+  initCoffeeAtmosphere();
 });
