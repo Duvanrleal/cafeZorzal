@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}Café Zorzal — Tradición en cada taza{% endblock %}</title>
+    <meta
+      name="description"
+      content="{% block description %}Café tostado tradicional de montaña con notas de cacao y panela. Ventas al por mayor y al detal en Colombia con el respaldo de Coonab y programa de puntos.{% endblock %}"
+    />
+    <meta property="og:title" content="Café Zorzal — Tradición en cada taza" />
+    <meta
+      property="og:description"
+      content="El verdadero sabor del campo nace en las montañas de nuestra tierra. Catálogo al por mayor y al detal y portal de fidelidad."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="{{ url_for('static', filename='img/zorzal_poster.jpg', _external=True) }}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <a href="{{ url_for('index') }}" class="brand">Café Zorzal</a>
+
+        <nav class="nav-links" aria-label="Navegación principal">
+          <a href="{{ url_for('index') }}#origen">Origen</a>
+          <a href="{{ url_for('index') }}#catalogo">Catálogo</a>
+          <a href="{{ url_for('index') }}#fidelidad">Fidelidad</a>
+          <a href="{{ url_for('index') }}#contacto">Contacto</a>
+        </nav>
+
+        <div class="topbar-actions">
+          {% if session.get('cliente_id') %}
+            <a href="{{ url_for('portal') }}" class="btn btn-dark">Mi Portal</a>
+          {% else %}
+            <a href="{{ url_for('login') }}" class="btn btn-dark">Portal Clientes</a>
+          {% endif %}
+
+          <button
+            id="nav-toggle"
+            type="button"
+            class="nav-toggle"
+            aria-label="Abrir menú de navegación"
+            aria-controls="mobile-menu"
+            aria-expanded="false"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <nav id="mobile-menu" class="mobile-menu" aria-label="Navegación móvil">
+        <div class="mobile-menu-links">
+          <a href="{{ url_for('index') }}#origen">Origen y perfil en taza</a>
+          <a href="{{ url_for('index') }}#catalogo">Catálogo y tarifas</a>
+          <a href="{{ url_for('index') }}#fidelidad">Programa de fidelidad</a>
+          <a href="{{ url_for('index') }}#contacto">Contacto y WhatsApp</a>
+        </div>
+      </nav>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="container flash-stack" role="status" aria-live="polite">
+          {% for category, message in messages %}
+            <div class="flash flash-{{ category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+
+    <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+  </body>
+</html>

@@ -1,0 +1,24 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+
+# Base de datos SQLite local
+*.db
+*.db-wal
+*.db-shm
+
+# Sistema operativo / logs
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,346 @@
+{% extends "base.html" %}
+{% block title %}Mi Portal — Café Zorzal{% endblock %}
+{% block content %}
+<main class="container page-main">
+  <!-- Encabezado personal -->
+  <div class="page-header">
+    <div>
+      <p class="eyebrow eyebrow-green">
+        Portal personal · Cliente {{ "Mayorista" if portal.cliente.tipo_cliente == "mayorista" else "Al Detal" }} · {{ portal.cliente.ciudad }}
+      </p>
+      <h1 class="section-title">Hola, {{ portal.cliente.nombre }}</h1>
+      <p class="subtle text-sm mt-sm">
+        {{ portal.cliente.email }} · Tel. {{ portal.cliente.telefono }}
+      </p>
+    </div>
+
+    <div class="actions-row">
+      <a href="#solicitar-pedido" class="btn btn-amber">Solicitar pedido</a>
+      <form method="post" action="{{ url_for('logout') }}" class="inline-form">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+        <button type="submit" class="btn btn-outline">Cerrar sesión</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Banner WhatsApp tras crear pedido -->
+  {% if ultimo_pedido_wa %}
+  <div class="wa-banner mt-md">
+    <div>
+      <strong>Pedido #{{ ultimo_pedido_wa.compra_id }} registrado en estado pendiente</strong>
+      <p class="text-sm muted mt-sm">
+        Envía el resumen por WhatsApp a {{ ultimo_pedido_wa.contacto }} para confirmar pago y envío.
+        Al confirmarse sumarás <strong class="mono">+{{ ultimo_pedido_wa.puntos_estimados }} pts</strong>.
+      </p>
+    </div>
+    <a
+      href="{{ ultimo_pedido_wa.url }}"
+      target="_blank"
+      rel="noopener noreferrer"
+      class="btn btn-green"
+    >
+      Confirmar por WhatsApp
+    </a>
+  </div>
+  {% endif %}
+
+  <!-- KPIs -->
+  <div class="grid-3 mt-md">
+    <div class="card card-dark">
+      <p class="kpi-label-light">Saldo total acumulado</p>
+      <p class="mono kpi-value">
+        {{ portal.puntos_totales }} <span class="kpi-unit">pts</span>
+      </p>
+      <p class="kpi-footnote">
+        Nivel actual: <strong>{{ portal.nivel.nombre }}</strong>
+      </p>
+    </div>
+
+    <div class="card">
+      <p class="kpi-label">Progreso de fidelidad</p>
+      <h2 class="subsection-title mt-sm">{{ portal.nivel.nombre }}</h2>
+      <progress
+        class="progress-bar"
+        value="{{ portal.nivel.progreso_porcentaje }}"
+        max="100"
+        aria-label="Progreso hacia el siguiente nivel de fidelidad"
+      >
+        {{ portal.nivel.progreso_porcentaje }}%
+      </progress>
+      <p class="muted text-xs">
+        {% if portal.nivel.siguiente_nivel %}
+          Te faltan <strong class="mono">{{ portal.nivel.puntos_para_siguiente }} pts</strong>
+          para alcanzar <strong>{{ portal.nivel.siguiente_nivel }}</strong>.
+        {% else %}
+          Has alcanzado el nivel máximo de fidelidad Café Zorzal.
+        {% endif %}
+      </p>
+    </div>
+
+    <div class="card">
+      <p class="kpi-label">Compras confirmadas</p>
+      <p class="mono kpi-value-md">{{ portal.resumen.total_invertido | cop }}</p>
+      <p class="mono subtle text-xs">
+        {{ portal.resumen.total_compras }} compras confirmadas
+        {% if portal.resumen.pedidos_pendientes %}
+          · {{ portal.resumen.pedidos_pendientes }} pendiente{{ "s" if portal.resumen.pedidos_pendientes != 1 else "" }}
+        {% endif %}
+      </p>
+    </div>
+  </div>
+
+  <!-- Reglas y beneficio activo -->
+  <div class="card mt-md text-sm muted">
+    <strong class="text-green">Beneficio activo ({{ portal.nivel.nombre }}):</strong>
+    {{ portal.nivel.beneficio }}
+    <span aria-hidden="true">·</span>
+    <span>{{ reglas.resumen }}</span>
+  </div>
+
+  <!-- Formulario de solicitud de pedido -->
+  <section id="solicitar-pedido" class="card mt-md">
+    <h2 class="subsection-title">Solicitar nuevo pedido</h2>
+    <p class="muted text-sm mt-sm">
+      Tu solicitud queda registrada con tu descuento de nivel aplicado automáticamente.
+      Los puntos Zorzal se acreditan en cuanto nuestro equipo confirma el pago o despacho.
+    </p>
+
+    <form
+      id="portal-order-form"
+      method="post"
+      action="{{ url_for('portal_comprar') }}"
+      class="form-stack mt-md"
+      data-desc-detal="{{ portal.nivel.descuento_detal }}"
+      data-desc-mayorista="{{ portal.nivel.descuento_mayorista }}"
+    >
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+
+      <div class="form-row form-row-4">
+        <div>
+          <label for="producto_id">Presentación</label>
+          <select id="producto_id" name="producto_id" data-quote-product required>
+            {% for p in productos %}
+            <option
+              value="{{ p.id }}"
+              data-precio-detal="{{ p.precio_detal }}"
+              data-precio-mayorista="{{ p.precio_mayorista }}"
+              data-min-mayorista="{{ p.minimo_mayorista }}"
+              {% if pre_producto == p.id %}selected{% endif %}
+            >
+              {{ p.presentacion }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div>
+          <label for="modalidad">Modalidad</label>
+          <select id="modalidad" name="modalidad" data-quote-modalidad>
+            <option value="detal" {% if pre_modalidad == 'detal' %}selected{% endif %}>
+              Al detal (1 pt / $1.000)
+            </option>
+            <option value="mayorista" {% if pre_modalidad == 'mayorista' %}selected{% endif %}>
+              Al por mayor (1.5 pts / $1.000)
+            </option>
+          </select>
+        </div>
+
+        <div>
+          <label for="molienda">Tipo de molienda</label>
+          <select id="molienda" name="molienda">
+            {% for m in moliendas %}
+            <option value="{{ m }}">{{ m }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div>
+          <label for="cantidad">Cantidad</label>
+          <input
+            id="cantidad"
+            name="cantidad"
+            type="number"
+            min="1"
+            max="500"
+            value="1"
+            required
+            class="mono"
+            data-quote-cantidad
+          />
+        </div>
+      </div>
+
+      <div>
+        <label for="notas">Dirección o notas del despacho (opcional)</label>
+        <input
+          id="notas"
+          name="notas"
+          type="text"
+          maxlength="240"
+          placeholder="Ej. Entregar en la tarde · barrio o punto de referencia"
+        />
+      </div>
+
+      <div class="quote-box">
+        <div>
+          <div class="mono price-figure" data-quote-total>$0</div>
+          <div class="text-xs muted" data-quote-detail>Calculando cotización...</div>
+          <div class="text-xs subtle" data-quote-min-hint></div>
+        </div>
+        <div class="actions-row">
+          <span class="mono points-figure" data-quote-points>+0 pts Zorzal al confirmar</span>
+          <button type="submit" class="btn btn-green">Enviar solicitud de pedido</button>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <!-- Historial de pedidos y compras -->
+  <section class="mt-lg">
+    <h2 class="subsection-title mb-sm">Historial de pedidos y compras</h2>
+    <div class="card card-flush">
+      <table>
+        <thead>
+          <tr>
+            <th># / Fecha</th>
+            <th>Presentación y molienda</th>
+            <th class="text-right">Cant.</th>
+            <th>Modalidad</th>
+            <th>Estado</th>
+            <th class="text-right">Total</th>
+            <th class="text-right">Puntos</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for cp in portal.compras %}
+          <tr>
+            <td class="mono text-xs subtle">
+              #{{ cp.id }}<br />{{ cp.fecha_compra[:10] }}
+            </td>
+            <td>
+              <strong>{{ cp.presentacion }}</strong><br />
+              <span class="text-xs subtle">
+                {{ cp.molienda }}{% if cp.notas %} · {{ cp.notas }}{% endif %}
+              </span>
+              {% if cp.descuento_porcentaje > 0 %}
+                <br /><span class="text-xs text-green">Descuento nivel: -{{ cp.descuento_porcentaje }}% ({{ cp.descuento_valor | cop }})</span>
+              {% endif %}
+            </td>
+            <td class="mono text-right">{{ cp.cantidad }}</td>
+            <td class="text-xs">{{ "Al por mayor" if cp.modalidad == "mayorista" else "Al detal" }}</td>
+            <td>
+              <span class="badge badge-{{ cp.estado }}">{{ cp.estado | capitalize }}</span>
+            </td>
+            <td class="mono text-right">{{ cp.valor_total | cop }}</td>
+            <td class="mono text-right">
+              {% if cp.puntos_ganados > 0 %}
+                <span class="pts-pos">+{{ cp.puntos_ganados }} pts</span>
+              {% elif cp.estado == 'pendiente' %}
+                <span class="subtle text-xs">Al confirmar</span>
+              {% else %}
+                <span class="subtle text-xs">0 pts</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="7" class="muted">
+              Aún no tienes pedidos registrados. Envía tu primera solicitud arriba para empezar a acumular puntos.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Movimientos de puntos -->
+  <section class="mt-lg">
+    <h2 class="subsection-title mb-sm">Movimientos de puntos Zorzal</h2>
+    <div class="card card-flush">
+      {% for mov in portal.movimientos %}
+      <div class="ledger-item">
+        <div>
+          <strong>{{ mov.descripcion }}</strong>
+          <div class="mono text-xs subtle">
+            {{ mov.fecha_movimiento }} ·
+            {% if mov.tipo == 'bono_bienvenida' %}
+              Bono de bienvenida
+            {% elif mov.tipo == 'acumulacion' %}
+              Acumulación por compra
+            {% else %}
+              Canje de puntos
+            {% endif %}
+          </div>
+        </div>
+        <span class="mono {{ 'pts-pos' if mov.puntos >= 0 else 'pts-neg' }}">
+          {{ '+' if mov.puntos >= 0 else '' }}{{ mov.puntos }} pts
+        </span>
+      </div>
+      {% else %}
+      <div class="ledger-item muted text-sm">Sin movimientos de puntos todavía.</div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- Configuración de cuenta -->
+  <section class="grid-2 grid-2-equal mt-lg">
+    <div class="card">
+      <h2 class="subsection-title">Mis datos de contacto</h2>
+      <form method="post" action="{{ url_for('portal_perfil') }}" class="form-stack mt-md">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+        <div>
+          <label for="perfil_telefono">Teléfono / WhatsApp</label>
+          <input
+            id="perfil_telefono"
+            name="telefono"
+            type="tel"
+            required
+            minlength="7"
+            maxlength="20"
+            value="{{ portal.cliente.telefono }}"
+          />
+        </div>
+        <div>
+          <label for="perfil_ciudad">Ciudad</label>
+          <input
+            id="perfil_ciudad"
+            name="ciudad"
+            type="text"
+            maxlength="60"
+            value="{{ portal.cliente.ciudad }}"
+          />
+        </div>
+        <div>
+          <label for="perfil_tipo">Modalidad habitual</label>
+          <select id="perfil_tipo" name="tipo_cliente">
+            <option value="detal" {% if portal.cliente.tipo_cliente == 'detal' %}selected{% endif %}>
+              Al detal (Hogar / Oficina)
+            </option>
+            <option value="mayorista" {% if portal.cliente.tipo_cliente == 'mayorista' %}selected{% endif %}>
+              Al por mayor (Tienda / Distribuidor)
+            </option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-outline">Guardar cambios</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2 class="subsection-title">Cambiar contraseña</h2>
+      <form method="post" action="{{ url_for('portal_password') }}" class="form-stack mt-md">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+        <div>
+          <label for="password_actual">Contraseña actual</label>
+          <input id="password_actual" name="password_actual" type="password" autocomplete="current-password" required />
+        </div>
+        <div>
+          <label for="password_nueva">Nueva contraseña (mínimo 8 caracteres)</label>
+          <input id="password_nueva" name="password_nueva" type="password" autocomplete="new-password" required minlength="8" />
+        </div>
+        <button type="submit" class="btn btn-outline">Actualizar contraseña</button>
+      </form>
+    </div>
+  </section>
+</main>
+{% endblock %}

@@ -1,0 +1,424 @@
+{% extends "base.html" %}
+{% block title %}Administración — Café Zorzal{% endblock %}
+{% block content %}
+<main class="container page-main">
+  {% if not is_admin %}
+  <div class="container container-sm">
+    <div class="card mt-md">
+      <p class="eyebrow eyebrow-green">Administración Café Zorzal</p>
+      <h1 class="section-title">
+        {% if mode == 'unclaimed' %}
+          Configura la clave administrativa inicial
+        {% elif mode == 'disabled' %}
+          Acceso administrativo no configurado
+        {% else %}
+          Acceso al panel comercial
+        {% endif %}
+      </h1>
+
+      {% if mode == 'disabled' %}
+        <p class="muted text-sm mt-sm">
+          Por seguridad en producción, configura la variable de entorno
+          <code class="mono">ADMIN_PASSCODE</code> en tu servidor para habilitar el panel administrativo.
+        </p>
+      {% else %}
+        <p class="muted text-sm mt-sm">
+          {% if mode == 'unclaimed' %}
+            Define una clave administrativa segura (mínimo 8 caracteres) para gestionar pedidos, catálogo y puntos.
+          {% else %}
+            Ingresa la clave administrativa para gestionar solicitudes, ventas, canjes de puntos y catálogo.
+          {% endif %}
+        </p>
+
+        <form method="post" action="{{ url_for('admin_auth') }}" class="form-stack mt-md">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+          <div>
+            <label for="passcode">
+              {{ "Nueva clave administrativa" if mode == 'unclaimed' else "Clave administrativa" }}
+            </label>
+            <div class="password-wrap">
+              <input
+                id="passcode"
+                name="passcode"
+                type="password"
+                required
+                minlength="{{ 8 if mode == 'unclaimed' else 1 }}"
+                autocomplete="current-password"
+              />
+              <button
+                type="button"
+                class="password-toggle"
+                data-toggle-password="passcode"
+                aria-pressed="false"
+              >
+                Ver
+              </button>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-dark btn-block">
+            {{ "Guardar clave e ingresar" if mode == 'unclaimed' else "Ingresar al panel" }}
+          </button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
+  {% else %}
+  <!-- Encabezado Admin -->
+  <div class="page-header">
+    <div>
+      <p class="eyebrow eyebrow-green">
+        Consola comercial Café Zorzal · Motor activo: {{ db_info.backend | upper }} ({{ db_info.target }})
+      </p>
+      <h1 class="section-title">Gestión de pedidos, clientes, catálogo y puntos</h1>
+    </div>
+
+    <div class="actions-row">
+      <a href="{{ url_for('admin_export_clientes') }}" class="btn btn-outline">Exportar clientes CSV</a>
+      <form method="post" action="{{ url_for('admin_logout') }}" class="inline-form">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+        <button type="submit" class="btn btn-outline">Cerrar sesión admin</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- KPIs globales -->
+  <div class="grid-4 mt-md">
+    <div class="card card-dark">
+      <p class="kpi-label-light">Ventas confirmadas</p>
+      <p class="mono kpi-value-md">{{ resumen_global.ventas_totales | cop }}</p>
+    </div>
+    <div class="card">
+      <p class="kpi-label">Pedidos pendientes</p>
+      <p class="mono kpi-value-md text-amber">{{ resumen_global.pendientes }}</p>
+    </div>
+    <div class="card">
+      <p class="kpi-label">Clientes registrados</p>
+      <p class="mono kpi-value-md">{{ resumen_global.total_clientes }}</p>
+    </div>
+    <div class="card">
+      <p class="kpi-label">Puntos en circulación</p>
+      <p class="mono kpi-value-md text-green">{{ resumen_global.puntos_en_circulacion }} pts</p>
+    </div>
+  </div>
+
+  <!-- Bandeja de pedidos pendientes -->
+  <section class="mt-lg">
+    <h2 class="subsection-title mb-sm">Solicitudes pendientes de confirmación ({{ pedidos_pendientes | length }})</h2>
+    <div class="card card-flush">
+      <table>
+        <thead>
+          <tr>
+            <th># / Fecha</th>
+            <th>Cliente</th>
+            <th>Pedido y molienda</th>
+            <th class="text-right">Total</th>
+            <th class="text-right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in pedidos_pendientes %}
+          <tr>
+            <td class="mono text-xs subtle">#{{ p.id }}<br />{{ p.fecha_compra[:10] }}</td>
+            <td>
+              <strong>{{ p.cliente_nombre }}</strong><br />
+              <span class="mono text-xs subtle">{{ p.cliente_telefono }}</span>
+            </td>
+            <td>
+              <strong>{{ p.cantidad }}× {{ p.presentacion }}</strong> ({{ p.modalidad }})<br />
+              <span class="text-xs subtle">{{ p.molienda }}{% if p.notas %} · {{ p.notas }}{% endif %}</span>
+            </td>
+            <td class="mono text-right">
+              {{ p.valor_total | cop }}
+              {% if p.descuento_porcentaje > 0 %}
+                <br /><span class="text-xs text-green">-{{ p.descuento_porcentaje }}% nivel</span>
+              {% endif %}
+            </td>
+            <td class="text-right">
+              <div class="actions-row">
+                <form method="post" action="{{ url_for('admin_pedido_accion', compra_id=p.id, accion='confirmar') }}" class="inline-form">
+                  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+                  <button type="submit" class="btn btn-green btn-sm">Confirmar y sumar pts</button>
+                </form>
+                <form method="post" action="{{ url_for('admin_pedido_accion', compra_id=p.id, accion='cancelado') }}" class="inline-form">
+                  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+                  <button type="submit" class="btn btn-danger-outline btn-sm">Cancelar</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="5" class="muted">No hay solicitudes pendientes en este momento.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Registrar venta directa y Canjear puntos -->
+  <section class="grid-2-top mt-lg">
+    <div class="card">
+      <h2 class="subsection-title">Registrar venta confirmada</h2>
+      <p class="subtle text-xs mt-sm">
+        Valida mínimo mayorista, aplica automáticamente el descuento del nivel del cliente y acredita puntos al instante.
+      </p>
+
+      <form id="admin-sale-form" method="post" action="{{ url_for('admin_comprar') }}" class="form-stack mt-md">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+
+        <div class="form-row form-row-2">
+          <div>
+            <label for="adm_cliente_id">Cliente</label>
+            <select id="adm_cliente_id" name="cliente_id" data-quote-client required>
+              {% for c in todos_clientes %}
+              <option value="{{ c.id }}" data-tipo="{{ c.tipo_cliente }}" data-puntos="{{ c.puntos_totales }}">
+                {{ c.nombre }} ({{ c.puntos_totales }} pts)
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div>
+            <label for="adm_producto_id">Presentación</label>
+            <select id="adm_producto_id" name="producto_id" data-quote-product required>
+              {% for p in productos if p.disponible %}
+              <option
+                value="{{ p.id }}"
+                data-precio-detal="{{ p.precio_detal }}"
+                data-precio-mayorista="{{ p.precio_mayorista }}"
+                data-min-mayorista="{{ p.minimo_mayorista }}"
+              >
+                {{ p.presentacion }}
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row form-row-3">
+          <div>
+            <label for="adm_modalidad">Modalidad</label>
+            <select id="adm_modalidad" name="modalidad" data-quote-modalidad>
+              <option value="detal">Al detal</option>
+              <option value="mayorista">Al por mayor</option>
+            </select>
+          </div>
+          <div>
+            <label for="adm_molienda">Molienda</label>
+            <select id="adm_molienda" name="molienda">
+              {% for m in moliendas %}
+              <option value="{{ m }}">{{ m }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label for="adm_cantidad">Cantidad</label>
+            <input id="adm_cantidad" name="cantidad" type="number" min="1" max="500" value="1" class="mono" data-quote-cantidad required />
+          </div>
+        </div>
+
+        <div>
+          <label for="adm_notas">Observaciones del despacho</label>
+          <input id="adm_notas" name="notas" type="text" maxlength="240" placeholder="Ej. Despacho aliado Coonab" />
+        </div>
+
+        <div class="quote-box">
+          <div>
+            <div class="mono price-figure" data-quote-total>$0</div>
+            <div class="text-xs muted" data-quote-detail></div>
+            <div class="text-xs subtle" data-quote-min-hint></div>
+          </div>
+          <div class="actions-row">
+            <span class="mono points-figure" data-quote-points></span>
+            <button type="submit" class="btn btn-amber">Registrar venta</button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2 class="subsection-title">Canjear puntos de cliente</h2>
+      <p class="subtle text-xs mt-sm">
+        Descuenta puntos del saldo del cliente cuando redime un beneficio o producto en el programa de fidelidad.
+      </p>
+
+      <form method="post" action="{{ url_for('admin_canjear') }}" class="form-stack mt-md">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+        <div>
+          <label for="canje_cliente_id">Cliente</label>
+          <select id="canje_cliente_id" name="cliente_id" required>
+            {% for c in todos_clientes %}
+            <option value="{{ c.id }}">{{ c.nombre }} ({{ c.puntos_totales }} pts disponibles)</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="canje_puntos">Puntos a redimir</label>
+          <input id="canje_puntos" name="puntos" type="number" min="1" max="100000" required class="mono" placeholder="Ej. 100" />
+        </div>
+        <div>
+          <label for="canje_descripcion">Concepto del canje</label>
+          <input
+            id="canje_descripcion"
+            name="descripcion"
+            type="text"
+            required
+            minlength="3"
+            maxlength="200"
+            placeholder="Ej. Canje bolsa 400 g por puntos Zorzal"
+          />
+        </div>
+        <button type="submit" class="btn btn-dark btn-block">Aplicar canje de puntos</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Gestión de catálogo y precios -->
+  <section class="card mt-lg">
+    <h2 class="subsection-title">Catálogo oficial y tarifas (en base de datos)</h2>
+    <p class="subtle text-xs mt-sm">
+      Cualquier ajuste aquí se refleja de inmediato en la página pública y en las cotizaciones del portal.
+    </p>
+
+    <div class="mt-md">
+      {% for prod in productos %}
+      <form method="post" action="{{ url_for('admin_actualizar_producto', producto_id=prod.id) }}" class="product-admin-row">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+        <div>
+          <strong>{{ prod.presentacion }}</strong><br />
+          <span class="text-xs subtle">{{ prod.nombre }}</span>
+        </div>
+        <div>
+          <label for="detal_{{ prod.id }}">Precio detal</label>
+          <input id="detal_{{ prod.id }}" name="precio_detal" type="number" min="1000" step="500" value="{{ prod.precio_detal }}" class="mono" required />
+        </div>
+        <div>
+          <label for="mayor_{{ prod.id }}">Precio mayorista</label>
+          <input id="mayor_{{ prod.id }}" name="precio_mayorista" type="number" min="1000" step="500" value="{{ prod.precio_mayorista }}" class="mono" required />
+        </div>
+        <div>
+          <label for="min_{{ prod.id }}">Mín. mayorista</label>
+          <input id="min_{{ prod.id }}" name="minimo_mayorista" type="number" min="1" max="500" value="{{ prod.minimo_mayorista }}" class="mono" required />
+        </div>
+        <div>
+          <label class="checkbox-label">
+            <input type="checkbox" name="disponible" value="1" {% if prod.disponible %}checked{% endif %} />
+            Disponible
+          </label>
+        </div>
+        <div>
+          <button type="submit" class="btn btn-outline btn-sm">Guardar</button>
+        </div>
+      </form>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- Clientes registrados con buscador -->
+  <section class="mt-lg">
+    <div class="section-header">
+      <div>
+        <h2 class="subsection-title">Clientes registrados y saldos</h2>
+      </div>
+      <form method="get" action="{{ url_for('admin') }}" class="search-bar">
+        <label for="q" class="sr-only">Buscar cliente</label>
+        <input id="q" name="q" type="search" value="{{ busqueda }}" placeholder="Buscar por nombre, correo o ciudad..." />
+        <button type="submit" class="btn btn-dark btn-sm">Buscar</button>
+        {% if busqueda %}
+          <a href="{{ url_for('admin') }}" class="btn btn-outline btn-sm">Limpiar</a>
+        {% endif %}
+      </form>
+    </div>
+
+    <div class="card card-flush">
+      <table>
+        <thead>
+          <tr>
+            <th>Cliente</th>
+            <th>Ciudad</th>
+            <th>Tipo</th>
+            <th>Nivel</th>
+            <th class="text-right">Compras</th>
+            <th class="text-right">Invertido</th>
+            <th class="text-right">Puntos</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in clientes %}
+          <tr>
+            <td>
+              <strong>{{ c.nombre }}</strong><br />
+              <span class="mono text-xs subtle">{{ c.email }} · {{ c.telefono }}</span>
+            </td>
+            <td>{{ c.ciudad }}</td>
+            <td class="text-xs">{{ "Mayorista" if c.tipo_cliente == "mayorista" else "Detal" }}</td>
+            <td class="text-xs text-green"><strong>{{ c.nivel }}</strong></td>
+            <td class="mono text-right">{{ c.total_compras }}</td>
+            <td class="mono text-right">{{ c.total_invertido | cop }}</td>
+            <td class="mono text-right pts-pos">{{ c.puntos_totales }} pts</td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="7" class="muted">No se encontraron clientes con ese criterio.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Compras recientes -->
+  <section class="mt-lg">
+    <h2 class="subsection-title mb-sm">Últimas compras procesadas</h2>
+    <div class="card card-flush">
+      <table>
+        <thead>
+          <tr>
+            <th># / Fecha</th>
+            <th>Cliente</th>
+            <th>Presentación</th>
+            <th class="text-right">Cant.</th>
+            <th>Estado</th>
+            <th class="text-right">Total</th>
+            <th class="text-right">Puntos</th>
+            <th class="text-right">Despacho</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for cp in compras_recientes %}
+          <tr>
+            <td class="mono text-xs subtle">#{{ cp.id }}<br />{{ cp.fecha_compra[:10] }}</td>
+            <td><strong>{{ cp.cliente_nombre }}</strong></td>
+            <td>
+              {{ cp.presentacion }} ({{ cp.modalidad }})<br />
+              <span class="text-xs subtle">{{ cp.molienda }}</span>
+            </td>
+            <td class="mono text-right">{{ cp.cantidad }}</td>
+            <td><span class="badge badge-{{ cp.estado }}">{{ cp.estado | capitalize }}</span></td>
+            <td class="mono text-right">{{ cp.valor_total | cop }}</td>
+            <td class="mono text-right pts-pos">+{{ cp.puntos_ganados }}</td>
+            <td class="text-right">
+              {% if cp.estado == 'confirmado' %}
+              <form method="post" action="{{ url_for('admin_pedido_accion', compra_id=cp.id, accion='despachado') }}" class="inline-form">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+                <button type="submit" class="btn btn-outline btn-sm">Marcar despachado</button>
+              </form>
+              {% else %}
+                <span class="subtle text-xs">—</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="8" class="muted">Sin compras procesadas aún.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+</main>
+{% endblock %}

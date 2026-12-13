@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Registro — Café Zorzal{% endblock %}
+{% block content %}
+<main class="container container-narrow page-main">
+  <div class="card">
+    <p class="eyebrow eyebrow-green">Programa de fidelidad Café Zorzal</p>
+    <h1 class="section-title">Crea tu cuenta de cliente</h1>
+    <p class="muted text-sm mt-sm">
+      Recibe automáticamente <strong>25 puntos de bienvenida</strong> y lleva el control de tus pedidos y beneficios.
+    </p>
+
+    <form method="post" action="{{ url_for('registro') }}" class="form-stack mt-md">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" name="next" value="{{ next_url }}" />
+
+      <div class="form-row form-row-2">
+        <div>
+          <label for="nombre">Nombre completo o negocio</label>
+          <input id="nombre" name="nombre" type="text" required minlength="3" maxlength="80" placeholder="Ej. Andrés Gómez" />
+        </div>
+        <div>
+          <label for="telefono">Teléfono / WhatsApp</label>
+          <input id="telefono" name="telefono" type="tel" required minlength="7" maxlength="20" placeholder="310 000 0000" />
+        </div>
+      </div>
+
+      <div class="form-row form-row-2">
+        <div>
+          <label for="email">Correo electrónico</label>
+          <input id="email" name="email" type="email" autocomplete="email" required placeholder="andres@ejemplo.com" />
+        </div>
+        <div>
+          <label for="ciudad">Ciudad</label>
+          <input id="ciudad" name="ciudad" type="text" maxlength="60" placeholder="Bogotá, Medellín, Bucaramanga..." />
+        </div>
+      </div>
+
+      <div class="form-row form-row-2">
+        <div>
+          <label for="tipo_cliente">Modalidad habitual</label>
+          <select id="tipo_cliente" name="tipo_cliente">
+            <option value="detal">Al detal (Hogar / Oficina)</option>
+            <option value="mayorista">Al por mayor (Tienda / Distribuidor)</option>
+          </select>
+        </div>
+        <div>
+          <label for="password">Contraseña (mínimo 8 caracteres)</label>
+          <div class="password-wrap">
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="new-password"
+              required
+              minlength="8"
+              placeholder="Mínimo 8 caracteres"
+            />
+            <button
+              type="button"
+              class="password-toggle"
+              data-toggle-password="password"
+              aria-pressed="false"
+            >
+              Ver
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-green btn-block">Registrarme y recibir 25 pts</button>
+    </form>
+
+    <p class="muted text-sm mt-md">
+      ¿Ya tienes cuenta?
+      <a href="{{ url_for('login', next=next_url) }}" class="link-accent">Inicia sesión aquí</a>.
+    </p>
+  </div>
+</main>
+{% endblock %}

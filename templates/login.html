@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Ingresar — Café Zorzal{% endblock %}
+{% block content %}
+<main class="container page-main">
+  <div class="grid-2-top">
+    <div>
+      <p class="eyebrow eyebrow-green">Portal de clientes Café Zorzal</p>
+      <h1 class="section-title">Inicia sesión para consultar tus puntos y pedidos</h1>
+      <p class="lead">
+        Revisa tu saldo acumulado, aprovecha los descuentos automáticos de tu nivel de fidelidad
+        y realiza solicitudes de pedido al detal o al por mayor.
+      </p>
+
+      {% if demo_mode() %}
+      <div class="card mt-md">
+        <strong class="text-sm">Cuentas de demostración (modo desarrollo)</strong>
+        <p class="subtle text-xs mt-sm">
+          Haz clic en una cuenta para autocompletar los campos (clave: <code class="mono">Zorzal2026!</code>).
+        </p>
+        <div class="demo-list">
+          <button type="button" class="demo-btn" data-demo-email="camila.mendoza@ejemplo.com">
+            <span><strong>Camila Mendoza</strong> (Detal)</span>
+            <span class="mono text-xs subtle">camila.mendoza@ejemplo.com</span>
+          </button>
+          <button type="button" class="demo-btn" data-demo-email="lucia.vargas@ejemplo.com">
+            <span><strong>Lucía Vargas</strong> (Detal)</span>
+            <span class="mono text-xs subtle">lucia.vargas@ejemplo.com</span>
+          </button>
+          <button type="button" class="demo-btn" data-demo-email="carlos.ramirez@tiendaelroble.com">
+            <span><strong>Carlos Ramírez</strong> (Mayorista)</span>
+            <span class="mono text-xs subtle">carlos.ramirez@tiendaelroble.com</span>
+          </button>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2 class="subsection-title">Ingresar a mi portal</h2>
+      <form method="post" action="{{ url_for('login') }}" class="form-stack mt-md">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="next" value="{{ next_url }}" />
+
+        <div>
+          <label for="email">Correo electrónico</label>
+          <input id="email" name="email" type="email" autocomplete="email" required placeholder="cliente@ejemplo.com" />
+        </div>
+
+        <div>
+          <label for="password">Contraseña</label>
+          <div class="password-wrap">
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+              placeholder="Tu contraseña"
+            />
+            <button
+              type="button"
+              class="password-toggle"
+              data-toggle-password="password"
+              aria-pressed="false"
+            >
+              Ver
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-amber btn-block">Entrar al portal</button>
+      </form>
+
+      <p class="muted text-sm mt-md">
+        ¿Eres cliente nuevo?
+        <a href="{{ url_for('registro', next=next_url) }}" class="link-accent">
+          Regístrate aquí y recibe 25 puntos de bienvenida
+        </a>.
+      </p>
+    </div>
+  </div>
+</main>
+{% endblock %}
