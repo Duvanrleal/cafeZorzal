@@ -195,51 +195,59 @@
 
   <!-- Programa de fidelidad -->
   <section id="fidelidad" class="container section-pad">
-    <div class="grid-2-top">
+    <div class="loyalty-grid">
       <div>
         <p class="eyebrow eyebrow-green">Programa de fidelidad</p>
-        <h2 class="section-title">Cada taza acumula tradición y descuentos</h2>
-        <p class="lead">{{ reglas.resumen }}</p>
+        <h2 class="section-title">Cada compra te acerca a mejores descuentos</h2>
+        <p class="lead">Regístrate hoy y empieza a sumar puntos con cada pedido confirmado.</p>
+
+        <div class="feature-list">
+          <div class="feature-row">
+            <div class="feature-title mono">Por registrarte</div>
+            <div class="muted text-sm"><strong>+25 puntos</strong> de regalo al crear tu cuenta.</div>
+          </div>
+          <div class="feature-row">
+            <div class="feature-title mono">Compras individuales</div>
+            <div class="muted text-sm"><strong>1 punto</strong> por cada $1.000 COP.</div>
+          </div>
+          <div class="feature-row">
+            <div class="feature-title mono">Compras por volumen</div>
+            <div class="muted text-sm"><strong>1.5 puntos</strong> por cada $1.000 COP.</div>
+          </div>
+        </div>
+
         <div class="mt-md">
           <a href="{{ url_for('portal' if session.get('cliente_id') else 'registro') }}" class="btn btn-amber">
-            {{ "Ir a mi portal" if session.get('cliente_id') else "Registrarme y recibir 25 pts" }}
+            {{ "Ir a mi portal" if session.get('cliente_id') else "Crear cuenta y recibir 25 pts" }}
           </a>
         </div>
       </div>
 
-      <div class="feature-list">
-        <div class="feature-row">
-          <div class="feature-title mono">Al detal</div>
-          <div class="muted text-sm"><strong>1 punto</strong> por cada $1.000 COP en compras confirmadas.</div>
-        </div>
-        <div class="feature-row">
-          <div class="feature-title mono">Al por mayor</div>
-          <div class="muted text-sm"><strong>1.5 puntos</strong> por cada $1.000 COP en compras confirmadas.</div>
-        </div>
-        <div class="feature-row">
-          <div class="feature-title mono">Bienvenida</div>
-          <div class="muted text-sm"><strong>+25 puntos</strong> automáticos al crear tu cuenta.</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="grid-3 mt-lg">
-      {% for nivel in niveles %}
-      <article class="card level-card">
-        <div>
-          <p class="mono text-xs subtle">
-            Nivel 0{{ loop.index }} · {{ nivel.min_puntos }}{% if nivel.max_puntos %}–{{ nivel.max_puntos }}{% else %}+{% endif %} pts
+      <div class="levels-grid">
+        <article class="card level-card">
+          <p class="mono level-range">Nivel 01 · 0-199 pts</p>
+          <h3 class="subsection-title level-title">Semilla de Montaña</h3>
+          <p class="muted text-sm level-desc">
+            Empiezas aquí al registrarte. Acumula puntos en cada pedido y consulta tu saldo en tu portal.
           </p>
-          <h3 class="subsection-title mt-sm">{{ nivel.nombre }}</h3>
-          <p class="level-req">{{ nivel.requisito }}</p>
-          <ul class="level-list">
-            {% for item in nivel.beneficios_lista %}
-            <li>{{ item }}</li>
-            {% endfor %}
-          </ul>
-        </div>
-      </article>
-      {% endfor %}
+        </article>
+
+        <article class="card level-card">
+          <p class="mono level-range">Nivel 02 · 200-599 pts</p>
+          <h3 class="subsection-title level-title">Grano Dorado</h3>
+          <p class="muted text-sm level-desc">
+            <strong>5 % de descuento</strong> automático en tus compras y acceso anticipado a lotes recién tostados.
+          </p>
+        </article>
+
+        <article class="card level-card">
+          <p class="mono level-range">Nivel 03 · 600+ pts</p>
+          <h3 class="subsection-title level-title">Zorzal Maestro</h3>
+          <p class="muted text-sm level-desc">
+            <strong>10 % de descuento</strong> automático en todos tus pedidos y prioridad en cosechas especiales (Coonab).
+          </p>
+        </article>
+      </div>
     </div>
   </section>
 </main>

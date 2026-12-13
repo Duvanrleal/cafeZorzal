@@ -1078,43 +1078,53 @@ tbody tr:hover {
   text-decoration: underline;
 }
 
-/* Tarjetas de niveles de fidelidad */
+/* Sección y tarjetas de niveles de fidelidad */
+.loyalty-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2rem;
+  align-items: start;
+}
+
+.levels-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+@media (min-width: 768px) {
+  .levels-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .loyalty-grid {
+    grid-template-columns: 0.9fr 1.35fr;
+    gap: 2.25rem;
+  }
+}
+
 .level-card {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  padding: 1.2rem;
 }
 
-.level-req {
-  margin: 0.6rem 0 0;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--border);
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: var(--coonab);
+.level-range {
+  margin: 0;
+  font-size: 0.7rem;
+  letter-spacing: -0.02em;
+  color: var(--ink-subtle);
+  white-space: nowrap;
 }
 
-.level-list {
-  list-style: none;
-  margin: 0.85rem 0 0;
-  padding: 0;
-  display: grid;
-  gap: 0.55rem;
-  font-size: 0.85rem;
-  color: var(--ink-muted);
+.level-title {
+  margin-top: 0.55rem;
 }
 
-.level-list li {
-  position: relative;
-  padding-left: 1.1rem;
-}
-
-.level-list li::before {
-  content: "✓";
-  position: absolute;
-  left: 0;
-  color: var(--amber);
-  font-weight: 700;
+.level-desc {
+  margin: 0.65rem 0 0;
 }
 
 /* Efecto ambiental de humo de café */
