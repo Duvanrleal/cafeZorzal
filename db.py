@@ -6,6 +6,9 @@
   (``POST /v2/pipeline``) usando ``httpx``.
 - En caso contrario (o si usa ``file:...``), se conecta a un archivo SQLite
   local con ``WAL``, ``foreign_keys = ON`` y ``busy_timeout``.
+- En entornos serverless de solo lectura (como Vercel), redirige
+  automáticamente la base SQLite a ``/tmp/cafe_zorzal.db`` si no se definió
+  una ruta explícita.
 """
 
 from __future__ import annotations
@@ -14,7 +17,7 @@ import base64
 import os
 import sqlite3
 from pathlib import Path
-from typing import Any, Iterable, List, Optional, Sequence
+from typing import Any, List, Optional, Sequence
 
 import httpx
 
@@ -124,7 +127,12 @@ def get_db_backend_info() -> dict[str, str]:
     """Devuelve información no sensible sobre el motor de base de datos activo."""
     turso_url = os.environ.get("TURSO_DATABASE_URL", "").strip()
     if turso_url and not turso_url.startswith("file:"):
-        host = turso_url.replace("libsql://", "").replace("https://", "").replace("http://", "").split("/")[0]
+        host = (
+            turso_url.replace("libsql://", "")
+            .replace("https://", "")
+            .replace("http://", "")
+            .split("/")[0]
+        )
         return {"backend": "turso", "target": host}
 
     db_path = get_local_db_path()
@@ -134,10 +142,17 @@ def get_db_backend_info() -> dict[str, str]:
 def get_local_db_path() -> Path:
     """Resuelve la ruta de la base de datos SQLite local."""
     turso_url = os.environ.get("TURSO_DATABASE_URL", "").strip()
+    custom_db = os.environ.get("CAFE_ZORZAL_DB", "").strip()
+
     if turso_url.startswith("file:"):
         raw_path = turso_url[len("file:") :]
+    elif custom_db:
+        raw_path = custom_db
+    elif os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+        raw_path = "/tmp/cafe_zorzal.db"
     else:
-        raw_path = os.environ.get("CAFE_ZORZAL_DB", "").strip() or str(BASE_DIR / "cafe_zorzal.db")
+        raw_path = str(BASE_DIR / "cafe_zorzal.db")
+
     path = Path(raw_path)
     if not path.is_absolute():
         path = (BASE_DIR / path).resolve()
@@ -268,7 +283,11 @@ class TursoConnection:
                 err = item.get("error", {})
                 msg = err.get("message", "Error SQL en Turso")
                 code = str(err.get("code", ""))
-                if "CONSTRAINT" in code.upper() or "CONSTRAINT" in msg.upper() or "UNIQUE" in msg.upper():
+                if (
+                    "CONSTRAINT" in code.upper()
+                    or "CONSTRAINT" in msg.upper()
+                    or "UNIQUE" in msg.upper()
+                ):
                     raise IntegrityError(msg)
                 raise DatabaseError(msg)
         return results
